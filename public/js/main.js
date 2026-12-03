@@ -310,6 +310,14 @@ function initTimeSlotPicker() {
   });
 
   document.querySelectorAll('[data-timeslot-input]').forEach((input) => {
+    input.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeInput === input && !popover.classList.contains('hidden')) {
+        closePopover();
+      } else {
+        openPopoverFor(input);
+      }
+    });
     input.addEventListener('focus', () => openPopoverFor(input));
   });
 
