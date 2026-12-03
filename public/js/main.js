@@ -318,7 +318,12 @@ function initTimeSlotPicker() {
         openPopoverFor(input);
       }
     });
-    input.addEventListener('focus', () => openPopoverFor(input));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPopoverFor(input);
+      }
+    });
   });
 
   popover.querySelectorAll('[data-preset-slot]').forEach((btn) => {
