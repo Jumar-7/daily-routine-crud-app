@@ -1,0 +1,13 @@
+/* Custom overrides complementing Tailwind CSS */
+html {
+  scroll-behavior: smooth;
+}
+
+.task-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.task-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}

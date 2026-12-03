@@ -1,0 +1,451 @@
+<%- include('partials/head') %>
+<%- include('partials/navbar') %>
+
+<main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <!-- Flash / Query Alerts -->
+  <% if (errorMessage) { %>
+    <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between">
+      <span><%= errorMessage %></span>
+      <a href="/" class="text-xs font-semibold underline">Dismiss</a>
+    </div>
+  <% } %>
+  <% if (successMessage) { %>
+    <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center justify-between">
+      <span><%= successMessage %></span>
+      <a href="/" class="text-xs font-semibold underline">Dismiss</a>
+    </div>
+  <% } %>
+
+  <!-- Daily Progress Summary Card -->
+  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">
+          <%= filters.date === 'all' ? 'All Scheduled Tasks Overview' : (filters.date === today ? "Today's Routine Progress" : `Progress for ${filters.date}`) %>
+        </h2>
+        <p class="text-xs text-slate-500 mt-0.5">Track your completion rate and manage daily priorities in real time.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-sm font-medium text-slate-600">Completion Rate:</span>
+        <span id="summary-rate" class="text-xl font-bold text-indigo-600"><%= summary.completionRate %>%</span>
+      </div>
+    </div>
+
+    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-5">
+      <div
+        id="summary-progress-bar"
+        class="h-full bg-indigo-600 rounded-full transition-all duration-300"
+        style="width: <%= summary.completionRate %>%"
+      ></div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+        <p class="text-xs font-medium text-slate-500">Total Tasks</p>
+        <p id="summary-total" class="text-2xl font-bold text-slate-900 mt-1"><%= summary.total %></p>
+      </div>
+      <div class="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3.5">
+        <p class="text-xs font-medium text-amber-700">Pending (Remaining)</p>
+        <p id="summary-pending" class="text-2xl font-bold text-amber-700 mt-1"><%= summary.pending %></p>
+      </div>
+      <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3.5">
+        <p class="text-xs font-medium text-emerald-700">Completed</p>
+        <p id="summary-completed" class="text-2xl font-bold text-emerald-700 mt-1"><%= summary.completed %></p>
+      </div>
+      <div class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-3.5">
+        <p class="text-xs font-medium text-rose-700">Missed</p>
+        <p id="summary-missed" class="text-2xl font-bold text-rose-700 mt-1"><%= summary.missed %></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Create Task + Filters Grid -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Add New Task Form -->
+    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <h2 class="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+        Add Routine Task
+      </h2>
+      <form id="create-task-form" action="/tasks" method="POST" class="space-y-3.5">
+        <div>
+          <label for="create-title" class="block text-xs font-medium text-slate-700 mb-1">Task Title *</label>
+          <input
+            type="text"
+            id="create-title"
+            name="title"
+            required
+            maxlength="120"
+            placeholder="e.g., DSA Practice, Client Ad Audit"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="create-description" class="block text-xs font-medium text-slate-700 mb-1">Description (Optional)</label>
+          <textarea
+            id="create-description"
+            name="description"
+            rows="2"
+            maxlength="500"
+            placeholder="Brief notes or key deliverables..."
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none resize-none"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="create-category" class="block text-xs font-medium text-slate-700 mb-1">Category</label>
+            <select
+              id="create-category"
+              name="category"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            >
+              <% categories.forEach(cat => { %>
+                <option value="<%= cat %>" <%= cat === 'Study' ? 'selected' : '' %>><%= cat %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label for="create-priority" class="block text-xs font-medium text-slate-700 mb-1">Priority</label>
+            <select
+              id="create-priority"
+              name="priority"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            >
+              <% priorities.forEach(pri => { %>
+                <option value="<%= pri %>" <%= pri === 'Medium' ? 'selected' : '' %>><%= pri %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="create-date" class="block text-xs font-medium text-slate-700 mb-1">Scheduled Date</label>
+            <input
+              type="date"
+              id="create-date"
+              name="scheduledDate"
+              value="<%= filters.date === 'all' ? today : filters.date %>"
+              required
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+          <div>
+            <label for="create-timeslot" class="block text-xs font-medium text-slate-700 mb-1">Time Slot</label>
+            <input
+              type="text"
+              id="create-timeslot"
+              name="timeSlot"
+              maxlength="60"
+              placeholder="09:00 AM - 10:30 AM"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm py-2.5 px-4 rounded-lg shadow-sm transition-colors cursor-pointer"
+        >
+          + Add to Routine
+        </button>
+      </form>
+    </div>
+
+    <!-- Filter Controls + Task Groups -->
+    <div class="lg:col-span-7 space-y-5">
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <form id="filter-form" action="/" method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label for="filter-date" class="block text-xs font-medium text-slate-700 mb-1">Date</label>
+            <input
+              type="date"
+              id="filter-date"
+              name="date"
+              value="<%= filters.date === 'all' ? '' : filters.date %>"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+          <div>
+            <label for="filter-status" class="block text-xs font-medium text-slate-700 mb-1">Status</label>
+            <select
+              id="filter-status"
+              name="status"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            >
+              <option value="All" <%= filters.status === 'All' ? 'selected' : '' %>>All Statuses</option>
+              <% statuses.forEach(st => { %>
+                <option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %>><%= st %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label for="filter-category" class="block text-xs font-medium text-slate-700 mb-1">Category</label>
+            <select
+              id="filter-category"
+              name="category"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            >
+              <option value="All" <%= filters.category === 'All' ? 'selected' : '' %>>All Categories</option>
+              <% categories.forEach(cat => { %>
+                <option value="<%= cat %>" <%= filters.category === cat ? 'selected' : '' %>><%= cat %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button
+              type="submit"
+              class="flex-1 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium py-2 px-3 rounded-lg transition-colors cursor-pointer"
+            >
+              Filter
+            </button>
+            <a
+              href="/?date=all"
+              class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center justify-center"
+              title="Show all dates"
+            >
+              All
+            </a>
+          </div>
+        </form>
+      </div>
+
+      <!-- Grouped Routine Tasks -->
+      <% const sections = [
+        { key: 'Pending', label: 'Pending (Remaining)', badgeClass: 'bg-amber-100 text-amber-800', dotClass: 'bg-amber-500' },
+        { key: 'Completed', label: 'Completed', badgeClass: 'bg-emerald-100 text-emerald-800', dotClass: 'bg-emerald-500' },
+        { key: 'Missed', label: 'Missed (Could Not Complete)', badgeClass: 'bg-rose-100 text-rose-800', dotClass: 'bg-rose-500' }
+      ]; %>
+
+      <% sections.forEach(sec => { %>
+        <% if (filters.status === 'All' || filters.status === sec.key) { %>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5" data-status-group="<%= sec.key %>">
+            <div class="flex items-center justify-between mb-3.5">
+              <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full <%= sec.dotClass %>"></span>
+                <%= sec.label %>
+              </h3>
+              <span class="group-count px-2.5 py-0.5 rounded-full text-xs font-semibold <%= sec.badgeClass %>">
+                <%= groupedTasks[sec.key].length %>
+              </span>
+            </div>
+
+            <div class="task-list space-y-3" data-list-status="<%= sec.key %>">
+              <% if (groupedTasks[sec.key].length === 0) { %>
+                <p class="empty-placeholder text-xs text-slate-400 italic py-3 text-center border border-dashed border-slate-200 rounded-xl">
+                  No <%= sec.key.toLowerCase() %> tasks for this view.
+                </p>
+              <% } else { %>
+                <% groupedTasks[sec.key].forEach(task => { %>
+                  <article
+                    class="task-card rounded-xl border border-slate-200 p-4 hover:border-slate-300 transition-all bg-slate-50/40"
+                    data-task-id="<%= task._id %>"
+                    data-task-status="<%= task.status %>"
+                    data-task-title="<%= task.title %>"
+                    data-task-description="<%= task.description || '' %>"
+                    data-task-category="<%= task.category %>"
+                    data-task-priority="<%= task.priority %>"
+                    data-task-date="<%= task.scheduledDate %>"
+                    data-task-timeslot="<%= task.timeSlot || 'Anytime' %>"
+                  >
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div class="space-y-1.5 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h4 class="text-sm font-semibold text-slate-900 <%= task.status === 'Completed' ? 'line-through text-slate-500' : '' %>">
+                            <%= task.title %>
+                          </h4>
+                          <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            <%= task.category %>
+                          </span>
+                          <span class="px-2 py-0.5 rounded-md text-[11px] font-medium <%= task.priority === 'High' ? 'bg-rose-50 text-rose-700 border border-rose-200' : (task.priority === 'Medium' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 border border-slate-200') %>">
+                            <%= task.priority %>
+                          </span>
+                        </div>
+
+                        <% if (task.description) { %>
+                          <p class="text-xs text-slate-600 break-words"><%= task.description %></p>
+                        <% } %>
+
+                        <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-0.5">
+                          <span class="inline-flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <%= task.timeSlot || 'Anytime' %>
+                          </span>
+                          <span class="inline-flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <%= task.scheduledDate %>
+                          </span>
+                        </div>
+                      </div>
+
+                      <!-- Action Buttons -->
+                      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <% if (task.status !== 'Completed') { %>
+                          <button
+                            type="button"
+                            onclick="toggleTaskStatus('<%= task._id %>', 'Completed')"
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                            title="Mark as Completed"
+                          >
+                            Complete
+                          </button>
+                        <% } %>
+                        <% if (task.status !== 'Missed') { %>
+                          <button
+                            type="button"
+                            onclick="toggleTaskStatus('<%= task._id %>', 'Missed')"
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-100 hover:bg-rose-200 text-rose-800 transition-colors cursor-pointer"
+                            title="Mark as Missed"
+                          >
+                            Missed
+                          </button>
+                        <% } %>
+                        <% if (task.status !== 'Pending') { %>
+                          <button
+                            type="button"
+                            onclick="toggleTaskStatus('<%= task._id %>', 'Pending')"
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-100 hover:bg-amber-200 text-amber-800 transition-colors cursor-pointer"
+                            title="Reset to Pending"
+                          >
+                            Reset
+                          </button>
+                        <% } %>
+
+                        <button
+                          type="button"
+                          onclick="openEditModal('<%= task._id %>')"
+                          class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onclick="deleteTask('<%= task._id %>')"
+                          class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 transition-colors cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                <% }) %>
+              <% } %>
+            </div>
+          </div>
+        <% } %>
+      <% }) %>
+    </div>
+  </section>
+</main>
+
+<!-- Edit Task Modal -->
+<div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 relative">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-semibold text-slate-900">Edit Routine Task</h3>
+      <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">&times;</button>
+    </div>
+
+    <form id="edit-task-form" class="space-y-3.5">
+      <input type="hidden" id="edit-task-id" />
+      <div>
+        <label for="edit-title" class="block text-xs font-medium text-slate-700 mb-1">Task Title *</label>
+        <input
+          type="text"
+          id="edit-title"
+          name="title"
+          required
+          maxlength="120"
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="edit-description" class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+        <textarea
+          id="edit-description"
+          name="description"
+          rows="2"
+          maxlength="500"
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none resize-none"
+        ></textarea>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="edit-category" class="block text-xs font-medium text-slate-700 mb-1">Category</label>
+          <select
+            id="edit-category"
+            name="category"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          >
+            <% categories.forEach(cat => { %>
+              <option value="<%= cat %>"><%= cat %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div>
+          <label for="edit-priority" class="block text-xs font-medium text-slate-700 mb-1">Priority</label>
+          <select
+            id="edit-priority"
+            name="priority"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          >
+            <% priorities.forEach(pri => { %>
+              <option value="<%= pri %>"><%= pri %></option>
+            <% }) %>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="edit-date" class="block text-xs font-medium text-slate-700 mb-1">Scheduled Date</label>
+          <input
+            type="date"
+            id="edit-date"
+            name="scheduledDate"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          />
+        </div>
+        <div>
+          <label for="edit-timeslot" class="block text-xs font-medium text-slate-700 mb-1">Time Slot</label>
+          <input
+            type="text"
+            id="edit-timeslot"
+            name="timeSlot"
+            maxlength="60"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onclick="closeEditModal()"
+          class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium cursor-pointer"
+        >
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('partials/footer') %>
