@@ -241,6 +241,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Initialize Time Slot Template Picker
+  initTimeSlotPicker();
+
   // Initialize Analytics Charts if on /analytics
   const analyticsEl = document.getElementById('analytics-data');
   if (analyticsEl && typeof Chart !== 'undefined') {
@@ -248,6 +251,107 @@ document.addEventListener('DOMContentLoaded', () => {
     initAnalyticsCharts(analytics);
   }
 });
+
+function format24To12(time24) {
+  if (!time24 || !time24.includes(':')) return '';
+  const [hStr, mStr] = time24.split(':');
+  let h = parseInt(hStr, 10);
+  const period = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${mStr} ${period}`;
+}
+
+function initTimeSlotPicker() {
+  const popover = document.getElementById('timeslot-popover');
+  if (!popover) return;
+
+  const closeBtn = document.getElementById('timeslot-close');
+  const applyCustomBtn = document.getElementById('timeslot-apply-custom');
+  const startInput = document.getElementById('timeslot-start');
+  const endInput = document.getElementById('timeslot-end');
+  let activeInput = null;
+
+  function openPopoverFor(inputEl) {
+    activeInput = inputEl;
+    const rect = inputEl.getBoundingClientRect();
+    popover.classList.remove('hidden');
+
+    const popoverWidth = popover.offsetWidth || 288;
+    const left = Math.min(rect.left, window.innerWidth - popoverWidth - 12);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const popoverHeight = popover.offsetHeight || 320;
+    const top =
+      spaceBelow >= popoverHeight + 8
+        ? rect.bottom + 6
+        : Math.max(12, rect.top - popoverHeight - 6);
+
+    popover.style.left = `${Math.max(12, left)}px`;
+    popover.style.top = `${top}px`;
+  }
+
+  function closePopover() {
+    popover.classList.add('hidden');
+    activeInput = null;
+  }
+
+  document.querySelectorAll('[data-timeslot-trigger]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetId = btn.getAttribute('data-timeslot-trigger');
+      const targetInput = document.getElementById(targetId);
+      if (!targetInput) return;
+
+      if (activeInput === targetInput && !popover.classList.contains('hidden')) {
+        closePopover();
+      } else {
+        openPopoverFor(targetInput);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-timeslot-input]').forEach((input) => {
+    input.addEventListener('focus', () => openPopoverFor(input));
+  });
+
+  popover.querySelectorAll('[data-preset-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (activeInput) {
+        activeInput.value = btn.getAttribute('data-preset-slot');
+      }
+      closePopover();
+    });
+  });
+
+  if (applyCustomBtn) {
+    applyCustomBtn.addEventListener('click', () => {
+      if (activeInput && startInput && endInput && startInput.value && endInput.value) {
+        activeInput.value = `${format24To12(startInput.value)} - ${format24To12(endInput.value)}`;
+      }
+      closePopover();
+    });
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', closePopover);
+  }
+
+  document.addEventListener('click', (e) => {
+    if (popover.classList.contains('hidden')) return;
+    if (
+      !popover.contains(e.target) &&
+      !e.target.closest('[data-timeslot-trigger]') &&
+      !e.target.hasAttribute('data-timeslot-input')
+    ) {
+      closePopover();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !popover.classList.contains('hidden')) {
+      closePopover();
+    }
+  });
+}
 
 function initAnalyticsCharts(analytics) {
   const weeklyCtx = document.getElementById('weeklyChart');
